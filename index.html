@@ -216,7 +216,7 @@
       }
 
       // 2. Price alert intent
-      if (raw.includes("alert") || raw.includes("bata dena") || raw.includes("target")) {
+      if (raw.includes("alert") || raw.includes("bata dena") || raw.includes("target") || raw.includes("अलर्ट")) {
         const numMatch = raw.match(/\d{3,5}/);
         const target = numMatch ? numMatch[0] : (state.selectedOption.price + 150);
         state.alertPrice = target;
@@ -225,17 +225,25 @@
         return;
       }
 
-      // 3. Voice confirmation intent
-      if (state.pendingSlot && (raw.includes("haan") || raw.includes("yes") || raw.includes("confirm") || raw.includes("book kar") || raw.includes("theek"))) {
+      // 3. Voice confirmation intent (English, Hinglish, Devanagari, Telugu)
+      if (state.pendingSlot && (
+        raw.includes("haan") || raw.includes("ha") || raw.includes("हाँ") || raw.includes("हां") ||
+        raw.includes("yes") || raw.includes("confirm") || raw.includes("book") || raw.includes("theek") ||
+        raw.includes("అవును")
+      )) {
         confirmBooking();
         return;
       }
 
-      // 4. Detect crop & mandi query
+      // 4. Detect crop & mandi query (English, Hinglish, Devanagari, Telugu)
       let detectedCrop = null;
-      if (raw.includes("tomato") || raw.includes("tamatar")) detectedCrop = "tomato";
-      else if (raw.includes("cotton") || raw.includes("kapas")) detectedCrop = "cotton";
-      else if (raw.includes("chilli") || raw.includes("mirchi")) detectedCrop = "chilli";
+      if (raw.includes("tomato") || raw.includes("tamatar") || raw.includes("टोमेटो") || raw.includes("टमाटर") || raw.includes("టమోటా")) {
+        detectedCrop = "tomato";
+      } else if (raw.includes("cotton") || raw.includes("kapas") || raw.includes("कॉटन") || raw.includes("कपास") || raw.includes("పత్తి")) {
+        detectedCrop = "cotton";
+      } else if (raw.includes("chilli") || raw.includes("mirchi") || raw.includes("मिर्ची") || raw.includes("चिली") || raw.includes("మిరప")) {
+        detectedCrop = "chilli";
+      }
 
       if (!detectedCrop) {
         replyBox.classList.add("alert-warn");
@@ -243,121 +251,4 @@
         return;
       }
 
-      state.crop = detectedCrop;
-      state.selectedOption = MANDI_DATA[detectedCrop][0];
-      const wantsSlot = raw.includes("slot") || raw.includes("book") || raw.includes("subah") || raw.includes("kal");
-      state.pendingSlot = wantsSlot;
-      renderCards();
-
-      const best = state.selectedOption;
-      if (wantsSlot) {
-        speak(`${best.mandi} mein aaj ${detectedCrop} ka rate ₹${best.price} per quintal hai, jo ${best.dist} door hai. Kal subah ${best.slot} ka entry slot khali hai. Kya main yeh slot book kar doon? "Haan confirm karo" bolein.`);
-      } else {
-        speak(`${best.mandi} mein aaj ${detectedCrop} ka rate ₹${best.price} per quintal hai (${best.dist}). Slot book karne ke liye bolein "Kal subah ka slot book karo".`);
-      }
-    }
-
-    function confirmBooking() {
-      state.pendingSlot = false;
-      const id = "KMA-" + Math.floor(1000 + Math.random() * 9000);
-      state.bookedPass = {
-        id,
-        crop: state.crop.toUpperCase(),
-        mandi: state.selectedOption.mandi,
-        slot: state.selectedOption.slot,
-        rate: state.selectedOption.price
-      };
-      renderCards();
-      speak(`Badhai ho! Aapka entry slot book ho gaya hai. Booking ID ${id}, ${state.selectedOption.mandi}, samay ${state.selectedOption.slot}.`);
-    }
-
-    function selectMandi(idx) {
-      state.selectedOption = MANDI_DATA[state.crop][idx];
-      state.pendingSlot = true;
-      renderCards();
-      speak(`${state.selectedOption.mandi} chuna gaya hai, rate ₹${state.selectedOption.price} per quintal. Slot confirm karne ke liye "Haan" bolein.`);
-    }
-
-    function renderCards() {
-      const options = MANDI_DATA[state.crop];
-      let html = options.map((opt, i) => `
-        <div class="mandi-card">
-          <div class="mandi-top">
-            <div>
-              <div class="mandi-title">${opt.mandi}</div>
-              <div class="mandi-sub">📍 ${opt.dist} • 🕒 ${opt.slot}</div>
-              <div class="mandi-sub">🚚 ${opt.transport}</div>
-            </div>
-            <div class="price-tag">₹${opt.price}/qtl</div>
-          </div>
-          <div class="actions">
-            <button class="btn btn-primary" onclick="selectMandi(${i}); confirmBooking();">✅ Book This Slot</button>
-            <button class="btn btn-secondary" onclick="simulateSpeech('Alert at ${opt.price + 150}')">🔔 Alert ₹${opt.price + 150}</button>
-          </div>
-        </div>
-      `).join("");
-
-      if (state.bookedPass) {
-        html += `
-          <div class="pass-card">
-            <h3>🎫 Digital Mandi Gate-Pass</h3>
-            <div class="pass-row"><span>Booking ID</span><strong>${state.bookedPass.id}</strong></div>
-            <div class="pass-row"><span>Crop</span><strong>${state.bookedPass.crop} (Est. ₹${state.bookedPass.rate}/qtl)</strong></div>
-            <div class="pass-row"><span>Mandi</span><strong>${state.bookedPass.mandi}</strong></div>
-            <div class="pass-row"><span>Entry Slot</span><strong>${state.bookedPass.slot}</strong></div>
-          </div>
-        `;
-      }
-
-      if (state.alertPrice) {
-        html += `
-          <div class="pass-card" style="border-color:#e67e22;background:#fffaf2;">
-            <h3 style="color:#9a5500;">🔔 Active Spoken Price Alert</h3>
-            <div class="pass-row"><span>Target Rate</span><strong>₹${state.alertPrice} / quintal (${state.crop.toUpperCase()})</strong></div>
-          </div>
-        `;
-      }
-      resultArea.innerHTML = html;
-    }
-
-    // Real Browser Web Speech API Setup
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition = null;
-    if (SpeechRecognition) {
-      recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-
-      recognition.onstart = () => {
-        micBtn.classList.add("listening");
-        statusText.textContent = "Listening... Speak now";
-      };
-      recognition.onresult = (event) => {
-        const text = event.results[0][0].transcript;
-        transcriptEl.textContent = `Heard: "${text}"`;
-        processCommand(text.toLowerCase());
-      };
-      recognition.onerror = (event) => {
-        replyBox.classList.add("alert-warn");
-        speak("Mic se awaaz nahi mili (" + event.error + "). Kripya phir se try karein ya neeche demo button dabayein.");
-      };
-      recognition.onend = () => {
-        micBtn.classList.remove("listening");
-        statusText.textContent = "Tap mic & speak your crop and mandi";
-      };
-    }
-
-    micBtn.addEventListener("click", () => {
-      if (!recognition) {
-        replyBox.classList.add("alert-warn");
-        speak("Is browser mein live mic support nahi hai. Chrome/Edge kholein ya neeche demo buttons use karein.");
-        return;
-      }
-      recognition.lang = document.getElementById("langSelect").value;
-      recognition.start();
-    });
-
-    renderCards();
-  </script>
-</body>
-</html>
+      state.
