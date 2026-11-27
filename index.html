@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kisan Mandi Awaaz — Voice-First Mandi Assistant</title>
+  <style>
+    :root {
+      --bg: #f4f7f2;
+      --card: #ffffff;
+      --primary: #1b6b3a;
+      --primary-dark: #134e2a;
+      --accent: #e67e22;
+      --text: #1a241e;
+      --muted: #526358;
+      --border: #d5e0d8;
+      --danger: #b91c1c;
+      --success-bg: #e7f6ec;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; padding: 16px;
+    }
+    .app {
+      width: 100%; max-width: 480px; background: var(--card);
+      border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    header {
+      background: var(--primary); color: #fff; padding: 18px 20px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 2px 0 0; font-size: 0.82rem; opacity: 0.9; }
+    select {
+      padding: 6px 10px; border-radius: 10px; border: none;
+      font-weight: 600; font-size: 0.85rem; background: #fff; color: var(--text);
+    }
+    .main { padding: 18px; }
+    .mic-zone {
+      text-align: center; background: #f8fbf8; border: 2px dashed var(--border);
+      border-radius: 16px; padding: 18px 14px; margin-bottom: 16px;
+    }
+    .mic-btn {
+      width: 84px; height: 84px; border-radius: 50%; border: none;
+      background: var(--primary); color: #fff; font-size: 2rem; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(27,107,58,0.35); transition: transform 0.15s, background 0.2s;
+    }
+    .mic-btn:hover { background: var(--primary-dark); transform: scale(1.04); }
+    .mic-btn.listening {
+      background: var(--danger); animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(185,28,28,0.5); }
+      70% { box-shadow: 0 0 0 16px rgba(185,28,28,0); }
+      100% { box-shadow: 0 0 0 0 rgba(185,28,28,0); }
+    }
+    .status { margin-top: 10px; font-weight: 600; font-size: 0.95rem; color: var(--primary-dark); }
+    .transcript-box {
+      margin-top: 10px; padding: 10px 12px; background: #fff; border-radius: 10px;
+      border: 1px solid var(--border); font-size: 0.92rem; min-height: 42px;
+      text-align: left; color: var(--text);
+    }
+    .chips-label { font-size: 0.78rem; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    .chip {
+      background: #eef4ef; border: 1px solid var(--border); border-radius: 999px;
+      padding: 6px 11px; font-size: 0.78rem; cursor: pointer; color: var(--text);
+    }
+    .chip:hover { background: #dce9df; }
+    .chip.warn { background: #fff3eb; border-color: #f3c6a5; color: #9a4408; }
+    .reply-card {
+      background: var(--success-bg); border-left: 5px solid var(--primary);
+      padding: 14px; border-radius: 12px; margin-bottom: 14px;
+    }
+    .reply-card.alert-warn { background: #fef2f2; border-left-color: var(--danger); }
+    .reply-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .reply-head span { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--primary-dark); }
+    .speak-mini {
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 4px 9px; font-size: 0.78rem; cursor: pointer; font-weight: 600;
+    }
+    .reply-text { font-size: 1rem; line-height: 1.45; margin: 0; font-weight: 500; }
+    .mandi-card {
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+      margin-bottom: 12px; background: #fff;
+    }
+    .mandi-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .mandi-title { font-weight: 700; font-size: 1.05rem; }
+    .mandi-sub { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+    .price-tag {
+      background: #fef6e7; color: #9a5500; font-weight: 800;
+      padding: 6px 10px; border-radius: 10px; font-size: 0.98rem;
+    }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .btn {
+      padding: 10px; border-radius: 10px; border: none; font-weight: 700;
+      font-size: 0.88rem; cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #eef4ef; color: var(--text); border: 1px solid var(--border); }
+    .pass-card {
+      border: 2px solid var(--primary); background: #f3fbf5; border-radius: 14px;
+      padding: 14px; margin-top: 12px;
+    }
+    .pass-card h3 { margin: 0 0 8px; color: var(--primary-dark); font-size: 1rem; }
+    .pass-row { display: flex; justify-content: space-between; font-size: 0.88rem; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+    .pass-row:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>🌾 Kisan Mandi Awaaz</h1>
+        <p>Speak in Hindi, Telugu, Marathi or English</p>
+      </div>
+      <select id="langSelect" aria-label="Language">
+        <option value="hi-IN">हिन्दी / Hinglish</option>
+        <option value="te-IN">తెలుగు / Telugu</option>
+        <option value="mr-IN">मराठी / Marathi</option>
+        <option value="en-IN">English (India)</option>
+      </select>
+    </header>
+
+    <div class="main">
+      <div class="mic-zone">
+        <button id="micBtn" class="mic-btn" title="Tap to speak">🎙️</button>
+        <div id="statusText" class="status">Tap mic & speak your crop and mandi</div>
+        <div id="transcript" class="transcript-box"><em>Example: "Tomato rate Guntur mandi today, aur kal subah ka slot book karo"</em></div>
+
+        <div class="chips-label">Quick voice demo phrases (no mic needed):</div>
+        <div class="chips">
+          <button class="chip" onclick="simulateSpeech('Tomato rate Guntur mandi today, aur kal subah ka slot book karo')">🍅 Tomato Guntur + Slot</button>
+          <button class="chip" onclick="simulateSpeech('Guntur mandi mein cotton ka rate kya hai?')">☁️ Cotton Guntur Rate</button>
+          <button class="chip" onclick="simulateSpeech('Haan confirm karo, subah 7 baje ka slot book kar do')">✅ Voice Confirm ("Haan")</button>
+          <button class="chip" onclick="simulateSpeech('Tomato 2600 par price alert laga do')">🔔 Set Price Alert</button>
+          <button class="chip warn" onclick="simulateSpeech('...wind noise...')">🌬️ Test Noise Fallback</button>
+        </div>
+      </div>
+
+      <div id="replyBox" class="reply-card">
+        <div class="reply-head">
+          <span>Assistant Spoken Reply</span>
+          <button class="speak-mini" onclick="speakCurrent()">🔊 Replay Audio</button>
+        </div>
+        <p id="replyText" class="reply-text">Namaste! Apni fasal aur mandi ka naam bolein—jaise "Tomato rate Guntur mandi today, aur kal subah ka slot book karo."</p>
+      </div>
+
+      <div id="resultArea"></div>
+    </div>
+  </div>
+
+  <script>
+    const MANDI_DATA = {
+      tomato: [
+        { mandi: "Guntur APMC", price: 2450, dist: "12 km", slot: "Tomorrow, 7:00 AM – 8:30 AM", transport: "Mini-truck available (₹450)" },
+        { mandi: "Tenali Mandi", price: 2300, dist: "28 km", slot: "Tomorrow, 8:00 AM – 9:30 AM", transport: "Shared auto available (₹300)" }
+      ],
+      cotton: [
+        { mandi: "Phirangipuram APMC (Guntur)", price: 7750, dist: "18 km", slot: "Tomorrow, 6:30 AM – 8:00 AM", transport: "Tractor trolley ready (₹600)" },
+        { mandi: "Ongole Mandi", price: 7600, dist: "45 km", slot: "Tomorrow, 7:30 AM – 9:00 AM", transport: "Lorry slot open (₹950)" }
+      ],
+      chilli: [
+        { mandi: "Guntur Mirchi Yard", price: 18500, dist: "10 km", slot: "Tomorrow, 6:00 AM – 7:30 AM", transport: "Pickup van available (₹500)" },
+        { mandi: "Piduguralla Mandi", price: 17800, dist: "52 km", slot: "Tomorrow, 8:00 AM – 9:30 AM", transport: "Shared tempo (₹700)" }
+      ]
+    };
+
+    let state = {
+      crop: "tomato",
+      selectedOption: MANDI_DATA.tomato[0],
+      pendingSlot: false,
+      bookedPass: null,
+      alertPrice: null,
+      lastSpoken: ""
+    };
+
+    const statusText = document.getElementById("statusText");
+    const transcriptEl = document.getElementById("transcript");
+    const replyText = document.getElementById("replyText");
+    const replyBox = document.getElementById("replyBox");
+    const resultArea = document.getElementById("resultArea");
+    const micBtn = document.getElementById("micBtn");
+
+    function speak(text) {
+      state.lastSpoken = text;
+      replyText.textContent = text;
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = document.getElementById("langSelect").value;
+        utter.rate = 0.98;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    function speakCurrent() {
+      if (state.lastSpoken) speak(state.lastSpoken);
+    }
+
+    function simulateSpeech(text) {
+      transcriptEl.textContent = `Heard: "${text}"`;
+      processCommand(text.toLowerCase());
+    }
+
+    function processCommand(raw) {
+      replyBox.classList.remove("alert-warn");
+
+      // 1. Noise / unintelligible handling
+      if (raw.includes("noise") || raw.trim().length < 3) {
+        replyBox.classList.add("alert-warn");
+        speak("Thoda shor hai ya awaaz saaf nahi aayi. Kripya mic dabakar fasal aur mandi ka naam phir se bolein.");
+        return;
+      }
+
+      // 2. Price alert intent
+      if (raw.includes("alert") || raw.includes("bata dena") || raw.includes("target")) {
+        const numMatch = raw.match(/\d{3,5}/);
+        const target = numMatch ? numMatch[0] : (state.selectedOption.price + 150);
+        state.alertPrice = target;
+        renderCards();
+        speak(`Price alert set ho gaya hai. Jab ${state.selectedOption.mandi} mein ${state.crop} ka rate ₹${target} per quintal pahunchega, aapko spoken alert mil jayega.`);
+        return;
+      }
+
+      // 3. Voice confirmation intent
+      if (state.pendingSlot && (raw.includes("haan") || raw.includes("yes") || raw.includes("confirm") || raw.includes("book kar") || raw.includes("theek"))) {
+        confirmBooking();
+        return;
+      }
+
+      // 4. Detect crop & mandi query
+      let detectedCrop = null;
+      if (raw.includes("tomato") || raw.includes("tamatar")) detectedCrop = "tomato";
+      else if (raw.includes("cotton") || raw.includes("kapas")) detectedCrop = "cotton";
+      else if (raw.includes("chilli") || raw.includes("mirchi")) detectedCrop = "chilli";
+
+      if (!detectedCrop) {
+        replyBox.classList.add("alert-warn");
+        speak("Mujhe fasal ka naam clear nahi hua. Kya aap Tomato, Cotton, ya Chilli ka rate aur slot check karna chahte hain?");
+        return;
+      }
+
+      state.crop = detectedCrop;
+      state.selectedOption = MANDI_DATA[detectedCrop][0];
+      const wantsSlot = raw.includes("slot") || raw.includes("book") || raw.includes("subah") || raw.includes("kal");
+      state.pendingSlot = wantsSlot;
+      renderCards();
+
+      const best = state.selectedOption;
+      if (wantsSlot) {
+        speak(`${best.mandi} mein aaj ${detectedCrop} ka rate ₹${best.price} per quintal hai, jo ${best.dist} door hai. Kal subah ${best.slot} ka entry slot khali hai. Kya main yeh slot book kar doon? "Haan confirm karo" bolein.`);
+      } else {
+        speak(`${best.mandi} mein aaj ${detectedCrop} ka rate ₹${best.price} per quintal hai (${best.dist}). Slot book karne ke liye bolein "Kal subah ka slot book karo".`);
+      }
+    }
+
+    function confirmBooking() {
+      state.pendingSlot = false;
+      const id = "KMA-" + Math.floor(1000 + Math.random() * 9000);
+      state.bookedPass = {
+        id,
+        crop: state.crop.toUpperCase(),
+        mandi: state.selectedOption.mandi,
+        slot: state.selectedOption.slot,
+        rate: state.selectedOption.price
+      };
+      renderCards();
+      speak(`Badhai ho! Aapka entry slot book ho gaya hai. Booking ID ${id}, ${state.selectedOption.mandi}, samay ${state.selectedOption.slot}.`);
+    }
+
+    function selectMandi(idx) {
+      state.selectedOption = MANDI_DATA[state.crop][idx];
+      state.pendingSlot = true;
+      renderCards();
+      speak(`${state.selectedOption.mandi} chuna gaya hai, rate ₹${state.selectedOption.price} per quintal. Slot confirm karne ke liye "Haan" bolein.`);
+    }
+
+    function renderCards() {
+      const options = MANDI_DATA[state.crop];
+      let html = options.map((opt, i) => `
+        <div class="mandi-card">
+          <div class="mandi-top">
+            <div>
+              <div class="mandi-title">${opt.mandi}</div>
+              <div class="mandi-sub">📍 ${opt.dist} • 🕒 ${opt.slot}</div>
+              <div class="mandi-sub">🚚 ${opt.transport}</div>
+            </div>
+            <div class="price-tag">₹${opt.price}/qtl</div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-primary" onclick="selectMandi(${i}); confirmBooking();">✅ Book This Slot</button>
+            <button class="btn btn-secondary" onclick="simulateSpeech('Alert at ${opt.price + 150}')">🔔 Alert ₹${opt.price + 150}</button>
+          </div>
+        </div>
+      `).join("");
+
+      if (state.bookedPass) {
+        html += `
+          <div class="pass-card">
+            <h3>🎫 Digital Mandi Gate-Pass</h3>
+            <div class="pass-row"><span>Booking ID</span><strong>${state.bookedPass.id}</strong></div>
+            <div class="pass-row"><span>Crop</span><strong>${state.bookedPass.crop} (Est. ₹${state.bookedPass.rate}/qtl)</strong></div>
+            <div class="pass-row"><span>Mandi</span><strong>${state.bookedPass.mandi}</strong></div>
+            <div class="pass-row"><span>Entry Slot</span><strong>${state.bookedPass.slot}</strong></div>
+          </div>
+        `;
+      }
+
+      if (state.alertPrice) {
+        html += `
+          <div class="pass-card" style="border-color:#e67e22;background:#fffaf2;">
+            <h3 style="color:#9a5500;">🔔 Active Spoken Price Alert</h3>
+            <div class="pass-row"><span>Target Rate</span><strong>₹${state.alertPrice} / quintal (${state.crop.toUpperCase()})</strong></div>
+          </div>
+        `;
+      }
+      resultArea.innerHTML = html;
+    }
+
+    // Real Browser Web Speech API Setup
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        micBtn.classList.add("listening");
+        statusText.textContent = "Listening... Speak now";
+      };
+      recognition.onresult = (event) => {
+        const text = event.results[0][0].transcript;
+        transcriptEl.textContent = `Heard: "${text}"`;
+        processCommand(text.toLowerCase());
+      };
+      recognition.onerror = (event) => {
+        replyBox.classList.add("alert-warn");
+        speak("Mic se awaaz nahi mili (" + event.error + "). Kripya phir se try karein ya neeche demo button dabayein.");
+      };
+      recognition.onend = () => {
+        micBtn.classList.remove("listening");
+        statusText.textContent = "Tap mic & speak your crop and mandi";
+      };
+    }
+
+    micBtn.addEventListener("click", () => {
+      if (!recognition) {
+        replyBox.classList.add("alert-warn");
+        speak("Is browser mein live mic support nahi hai. Chrome/Edge kholein ya neeche demo buttons use karein.");
+        return;
+      }
+      recognition.lang = document.getElementById("langSelect").value;
+      recognition.start();
+    });
+
+    renderCards();
+  </script>
+</body>
+</html>
